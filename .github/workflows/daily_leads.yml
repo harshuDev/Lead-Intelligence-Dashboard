@@ -1,0 +1,49 @@
+
+name: Daily Lead Collection
+
+on:
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  collect-leads:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Create data folder
+        run: mkdir -p data
+
+      - name: Run daily collection
+        env:
+          DATA_GOV_API_KEY: ${{ secrets.DATA_GOV_API_KEY }}
+          DATA_GOV_RESOURCE_ID: ${{ secrets.DATA_GOV_RESOURCE_ID }}
+          GOV_COMPANY_FIELD: ${{ secrets.GOV_COMPANY_FIELD }}
+          GOV_INDUSTRY_FIELD: ${{ secrets.GOV_INDUSTRY_FIELD }}
+          GOV_LOCATION_FIELD: ${{ secrets.GOV_LOCATION_FIELD }}
+          GOV_WEBSITE_FIELD: ${{ secrets.GOV_WEBSITE_FIELD }}
+          BUSINESS_API_URL: ${{ secrets.BUSINESS_API_URL }}
+          BUSINESS_API_KEY: ${{ secrets.BUSINESS_API_KEY }}
+        run: python refresh.py
+
+      - name: Save updated database
+        run: |
+          git config user.name "Lead Bot"
+          git config user.email "lead-bot@users.noreply.github.com"
+          git add data/leads.db
+          git commit -m "Daily lead database update" || echo "No changes"
+          git push
