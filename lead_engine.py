@@ -111,8 +111,30 @@ def save_leads(df):
     if df.empty:
         return 0
 
-    initialize_database()
+def initialize_database():
+    conn = sqlite3.connect(DB_PATH)
 
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS leads (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            company TEXT,
+            industry TEXT,
+            location TEXT,
+            website TEXT,
+            contact_person TEXT,
+            email TEXT,
+            phone TEXT,
+            description TEXT,
+            source TEXT,
+            lead_score INTEGER,
+            created_at TEXT,
+            updated_at TEXT,
+            UNIQUE(company, website)
+        )
+    """)
+
+    conn.commit()
+    conn.close()
     df = df.copy()
 
     required = [
