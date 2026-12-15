@@ -1,27 +1,20 @@
 
-import sqlite3
-import pandas as pd
-import re
-from datetime import datetime, timezone
-
 import os
 import sqlite3
 import pandas as pd
 import re
 from datetime import datetime, timezone
 
-DB_PATH = os.path.join(
-    os.getcwd(),
-    "leads.db"
-)
+DB_PATH = os.path.join(os.getcwd(), "leads.db")
+
 INDUSTRIES = {
     "Solar": [
-        "solar", "renewable energy", "photovoltaic",
-        "solar panel", "solar power"
+        "solar", "renewable energy",
+        "photovoltaic", "solar panel", "solar power"
     ],
     "Education": [
-        "school", "college", "university", "education",
-        "institute", "academy"
+        "school", "college", "university",
+        "education", "institute", "academy"
     ],
     "Real Estate": [
         "real estate", "builder", "construction",
@@ -57,31 +50,26 @@ def classify_industry(row):
 def score_lead(row):
     score = 0
 
-    if normalize(row.get("company")):
-        score += 15
+    fields = {
+        "company": 15,
+        "website": 15,
+        "email": 20,
+        "phone": 15,
+        "contact_person": 15,
+        "location": 10,
+        "description": 10
+    }
 
-    if normalize(row.get("website")):
-        score += 15
-
-    if normalize(row.get("email")):
-        score += 20
-
-    if normalize(row.get("phone")):
-        score += 15
-
-    if normalize(row.get("contact_person")):
-        score += 15
-
-    if normalize(row.get("location")):
-        score += 10
-
-    if normalize(row.get("description")):
-        score += 10
+    for field, points in fields.items():
+        if normalize(row.get(field, "")):
+            score += points
 
     return min(score, 100)
 
 
 def initialize_database():
+    os.makedirs(os.path.dirname(DB_PATH) or ".", exist_ok=True)
+
     conn = sqlite3.connect(DB_PATH)
 
     conn.execute("""
@@ -108,33 +96,11 @@ def initialize_database():
 
 
 def save_leads(df):
-    if df.empty:
+    if df is None or df.empty:
         return 0
 
-def initialize_database():
-    conn = sqlite3.connect(DB_PATH)
+    initialize_database()
 
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS leads (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            company TEXT,
-            industry TEXT,
-            location TEXT,
-            website TEXT,
-            contact_person TEXT,
-            email TEXT,
-            phone TEXT,
-            description TEXT,
-            source TEXT,
-            lead_score INTEGER,
-            created_at TEXT,
-            updated_at TEXT,
-            UNIQUE(company, website)
-        )
-    """)
-
-    conn.commit()
-    conn.close()
     df = df.copy()
 
     required = [
@@ -154,8 +120,6 @@ def initialize_database():
     df["lead_score"] = df.apply(score_lead, axis=1)
 
     now = datetime.now(timezone.utc).isoformat()
-    df["created_at"] = now
-    df["updated_at"] = now
 
     conn = sqlite3.connect(DB_PATH)
     inserted = 0
@@ -171,28 +135,29 @@ def initialize_database():
                 source, lead_score, created_at, updated_at
             )
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+
             ON CONFLICT(company, website) DO UPDATE SET
-                industry=excluded.industry,
-                location=excluded.location,
-                contact_person=COALESCE(
+                industry = excluded.industry,
+                location = excluded.location,
+                contact_person = COALESCE(
                     NULLIF(excluded.contact_person, ''),
                     leads.contact_person
                 ),
-                email=COALESCE(
+                email = COALESCE(
                     NULLIF(excluded.email, ''),
                     leads.email
                 ),
-                phone=COALESCE(
+                phone = COALESCE(
                     NULLIF(excluded.phone, ''),
                     leads.phone
                 ),
-                description=COALESCE(
+                description = COALESCE(
                     NULLIF(excluded.description, ''),
                     leads.description
                 ),
-                source=excluded.source,
-                lead_score=excluded.lead_score,
-                updated_at=excluded.updated_at
+                source = excluded.source,
+                lead_score = excluded.lead_score,
+                updated_at = excluded.updated_at
         """, (
             row["company"], row["industry"], row["location"],
             row["website"], row["contact_person"], row["email"],
@@ -200,7 +165,7 @@ def initialize_database():
             int(row["lead_score"]), now, now
         ))
 
-        inserted += cursor.rowcount
+        inserted += max(cursor.rowcount, 0)
 
     conn.commit()
     conn.close()
