@@ -4,8 +4,16 @@ import pandas as pd
 import re
 from datetime import datetime, timezone
 
-DB_PATH = "data/leads.db"
+import os
+import sqlite3
+import pandas as pd
+import re
+from datetime import datetime, timezone
 
+DB_PATH = os.path.join(
+    os.getcwd(),
+    "leads.db"
+)
 INDUSTRIES = {
     "Solar": [
         "solar", "renewable energy", "photovoltaic",
